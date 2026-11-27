@@ -1,255 +1,208 @@
-import Button from '@/components/Button';
-import { db } from '@/FirebaseConfig';
-import { getAuth } from 'firebase/auth';
+import Ionicons from "@expo/vector-icons/Ionicons";
+import React, { useState } from "react";
 import {
-  addDoc,
-  collection, deleteDoc, doc,
-  getDocs, query, updateDoc, where
-} from 'firebase/firestore';
-import React, { useEffect, useState } from 'react';
-import { FlatList, Platform, StyleSheet, Text, TextInput, View } from 'react-native';
-import { ScrollView } from 'react-native-gesture-handler';
+  SafeAreaView,
+  ScrollView,
+  StatusBar,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from "react-native";
 
+interface TopicItem {
+  id: string;
+  title: string;
+  bullets: string[];
+}
 
-export default function CloudToDo() {
-  const [title, setTitle] = useState('');
-  const [notes, setNotes] = useState<any>([]);
-  const [editingId, setEditingId] = useState<number | null>(null);
-  const [editingText, setEditingText] = useState<string>("");
-  const auth = getAuth();
-  const user = auth.currentUser;
-  const todosCollection = collection(db, 'todos');
+const TOPICS: TopicItem[] = [
+  {
+    id: "ecologia",
+    title: "Ecologia",
+    bullets: [
+      "Cadeias e teias alimentares",
+      "Relações ecológicas (intraespecíficas e interespecíficas, como o mutualismo)",
+      "Ciclos biogeoquímicos (água, carbono, nitrogênio)",
+      "Impactos ambientais, poluição, aquecimento global e efeito estufa",
+      "Biomas brasileiros e sucessão ecológica",
+      "Dinâmica populacional e nicho ecológico",
+    ],
+  },
+  {
+    id: "fisiologia",
+    title: "Fisiologia Humana e Animal",
+    bullets: [
+      "Sistema digestório, enzimático e absorção de nutrientes",
+      "Sistemas cardiovascular e respiratório (hematose e transporte de gases)",
+      "Sistema nervoso e endócrino (regulação hormonal e homeostase)",
+      "Sistema imunológico, vacinas e soros",
+      "Sistema excretor e osmorregulação",
+    ],
+  },
+  {
+    id: "botanica",
+    title: "Botânica",
+    bullets: [
+      "Grupos vegetais: Briófitas, Pteridófitas, Gimnospermas e Angiospermas",
+      "Fisiologia vegetal: fotossíntese, transpiração e condução de seiva",
+      "Hormônios vegetais (auxinas, giberelinas, etileno) e tropismos",
+      "Adaptações morfofisiológicas aos biomas brasileiros",
+    ],
+  },
+];
 
-  useEffect(() => {
-    fetchNotes();
-  }, [user]);
+export default function Index() {
+  const [expandedId, setExpandedId] = useState<string | null>("ecologia");
 
-
-  const fetchNotes = async () => {
-    if (user) {
-      const q = query(todosCollection, where("userId", "==", user.uid));
-      const data = await getDocs(q);
-      setNotes(data.docs.map((doc) => ({ ...doc.data(), id: doc.id })));
-    } else {
-      console.log("O usuário não está logado");
-    }
+  const toggleCard = (id: string) => {
+    setExpandedId((prev) => (prev === id ? null : id));
   };
 
-  const addNote = async () => {
-    if (user) {
-      await addDoc(todosCollection, { title, createdAt: new Date().toISOString(), completed: false, userId: user.uid });
-      setTitle('');
-      fetchNotes();
-    } else {
-      console.log("O usuário não está logado");
-    }
-
-  };
-
-  const updateNote = async (id: string, completed: any) => {
-    if (!db || editingId === null || !editingText.trim()) return;
-    const todoDoc = doc(db, 'todos', id);
-    await updateDoc(todoDoc, { title: editingText.trim(), completed: !completed });
-
-    setEditingId(null);
-    setEditingText("");
-    fetchNotes();
-  };
-
-  const deleteNote = async (id: string) => {
-    const todoDoc = doc(db, 'todos', id);
-    await deleteDoc(todoDoc);
-    fetchNotes();
-  };
-
-  const formatDate = (iso: string) => {
-    const d = new Date(iso);
-    return d.toLocaleString();
-  };
-
-  if (Platform.OS =="web"){
-
-    return (
-
-
-      <ScrollView>
-        <View style={{ padding: 20, marginTop: 10 }}>
-          <Text style={styles.text}>
-            Tarefas
+  return (
+    <SafeAreaView style={styles.safeArea}>
+      <StatusBar backgroundColor="#24421F" barStyle="light-content" />
+      <ScrollView
+        style={styles.content}
+        contentContainerStyle={styles.contentContainer}
+        showsVerticalScrollIndicator={false}
+      >
+        <View style={styles.sectionHeader}>
+          <Text style={styles.sectionTitle}>Conteúdos ENEM</Text>
+          <Text style={styles.sectionSubtitle}>
+            Tópicos com maior incidência histórica no exame
           </Text>
+        </View>
 
-          <TextInput placeholder="Escreva uma tarefa" value={title} onChangeText={setTitle} style={styles.input} />
-          <View style={[styles.container, { padding: 40, marginTop: 10 }]}>
-            <Button onPress={addNote} theme="primary" label="Nova" />
-          </View>
+        <View style={styles.cardsList}>
+          {TOPICS.map((topic) => {
+            const isExpanded = expandedId === topic.id;
 
-          <FlatList
-            data={notes}
-            keyExtractor={(item) => item.id}
-            renderItem={({ item }) => {
-              const isEditing = editingId === item.id;
+            return (
+              <View key={topic.id} style={styles.cardGlowWrapper}>
+                <TouchableOpacity
+                  style={[
+                    styles.card,
+                    isExpanded ? styles.cardExpanded : styles.cardCollapsed,
+                  ]}
+                  onPress={() => toggleCard(topic.id)}
+                  activeOpacity={0.85}
+                >
+                  <View style={styles.cardHeaderRow}>
+                    <Text style={styles.cardTitle}>{topic.title}</Text>
+                    <Ionicons
+                      name={isExpanded ? "chevron-down" : "chevron-forward"}
+                      size={26}
+                      color="#6E6E6E"
+                    />
+                  </View>
 
-              return (
-                <View style={styles.container}>
-
-                  {isEditing ? (
-                    <>
-                      <TextInput value={editingText} onChangeText={setEditingText}
-                        style={styles.input} />
-                      <View style={{ flexDirection: "row", gap: 5 }}>
-                        <Button onPress={() => updateNote(item.id, item.completed)} theme="green" label="Salvar" />
-                        <Button
-                          onPress={() => {
-                            setEditingId(null);
-                            setEditingText("");
-                          }}
-                          theme="red"
-                          label="Cancelar" />
-                      </View>
-                    </>
-                  ) : (
-                    <>
-
-                      <Text style={styles.text}>
-                        {item.title}
-                      </Text>
-
-                      <Text
-                        style={[styles.text, { color: "#777" }]}
-                      >
-                        {formatDate(item.createdAt)}
-                      </Text>
-
-                      <View style={{ flexDirection: "row", gap: 10 }}>
-
-                        <Button
-                          onPress={() => {
-                            setEditingId(item.id);
-                            setEditingText(item.title);
-                          }}
-                          theme="green"
-                          label="Editar" />
-
-                        <Button
-                          onPress={() => deleteNote(item.id)}
-                          theme="red"
-                          label="Excluir"
-                        />
-                      </View>
-                    </>
+                  {isExpanded && (
+                    <View style={styles.bulletList}>
+                      {topic.bullets.map((bullet, index) => (
+                        <View key={index} style={styles.bulletRow}>
+                          <Text style={styles.bulletDot}>•</Text>
+                          <Text style={styles.bulletText}>{bullet}</Text>
+                        </View>
+                      ))}
+                    </View>
                   )}
-                </View>
-              );
-            }}
-          />
-
+                </TouchableOpacity>
+              </View>
+            );
+          })}
         </View>
       </ScrollView>
-    );
-  }else{
-    return(
-    <View style={{ padding: 20, marginTop: 10 }}>
-          <Text style={styles.text}>
-            Tarefas
-          </Text>
-
-          <TextInput placeholder="Escreva uma tarefa" value={title} onChangeText={setTitle} style={styles.input} />
-          <View style={[styles.container, { padding: 40, marginTop: 10 }]}>
-            <Button onPress={addNote} theme="primary" label="Nova" />
-          </View>
-
-          <FlatList
-            data={notes}
-            keyExtractor={(item) => item.id}
-            renderItem={({ item }) => {
-              const isEditing = editingId === item.id;
-
-              return (
-                <View style={styles.container}>
-
-                  {isEditing ? (
-                    <>
-                      <TextInput value={editingText} onChangeText={setEditingText}
-                        style={styles.input} />
-                      <View style={{ flexDirection: "row", gap: 5 }}>
-                        <Button onPress={() => updateNote(item.id, item.completed)} theme="green" label="Salvar" />
-                        <Button
-                          onPress={() => {
-                            setEditingId(null);
-                            setEditingText("");
-                          }}
-                          theme="red"
-                          label="Cancelar" />
-                      </View>
-                    </>
-                  ) : (
-                    <>
-
-                      <Text style={styles.text}>
-                        {item.title}
-                      </Text>
-
-                      <Text
-                        style={[styles.text, { color: "#777" }]}
-                      >
-                        {formatDate(item.createdAt)}
-                      </Text>
-
-                      <View style={{ flexDirection: "row", gap: 10 }}>
-
-                        <Button
-                          onPress={() => {
-                            setEditingId(item.id);
-                            setEditingText(item.title);
-                          }}
-                          theme="primary"
-                          label="Editar" />
-
-                        <Button
-                          onPress={() => deleteNote(item.id)}
-                          theme="primary"
-                          label="Excluir"
-                        />
-                      </View>
-                    </>
-                  )}
-                </View>
-              );
-            }}
-          />
-
-        </View>
-    );
-  }
-
+    </SafeAreaView>
+  );
 }
 
 const styles = StyleSheet.create({
-  container: {
+  safeArea: {
     flex: 1,
-    justifyContent: "center",
-    alignItems: "center",
-    color: "#fff",
-
+    backgroundColor: "#24421F",
   },
-
-  text: {
-    color: "#342323",
-    fontSize: 17,
-    marginBottom: 6,
-    padding: 10,
+  content: {
+    flex: 1,
+    backgroundColor: "#F6F5F3",
   },
-
-  input: {
+  contentContainer: {
+    paddingTop: 18,
+    paddingBottom: 36,
+  },
+  sectionHeader: {
+    paddingHorizontal: 16,
+    marginBottom: 20,
+  },
+  sectionTitle: {
+    color: "#000000",
+    fontSize: 25,
+    fontWeight: "700",
+    letterSpacing: 0.2,
+  },
+  sectionSubtitle: {
+    color: "#7A7A7A",
+    fontSize: 15,
+    marginTop: 4,
+  },
+  cardsList: {
+    paddingHorizontal: 24,
+    gap: 28,
+  },
+  cardGlowWrapper: {
+    borderRadius: 28,
+    backgroundColor: "#F4F5F4",
+    shadowColor: "#4CE838",
+    shadowOffset: { width: 0, height: 0 },
+    shadowOpacity: 0.65,
+    shadowRadius: 12,
+    elevation: 8,
+    boxShadow: "0px 0px 14px rgba(76, 232, 56, 0.55)",
+  },
+  card: {
+    backgroundColor: "#F4F5F4",
+    borderRadius: 28,
     borderWidth: 1,
-    borderColor: "#aaa",
-    padding: 10,
-    borderRadius: 8,
-    marginBottom: 10,
+    borderColor: "#23491E",
+    paddingHorizontal: 22,
   },
-  footerContainer: {
-    flex: 1 / 3,
+  cardExpanded: {
+    paddingTop: 22,
+    paddingBottom: 26,
+  },
+  cardCollapsed: {
+    paddingVertical: 24,
+  },
+  cardHeaderRow: {
+    flexDirection: "row",
     alignItems: "center",
+    justifyContent: "space-between",
   },
-
+  cardTitle: {
+    color: "#000000",
+    fontSize: 18.5,
+    fontWeight: "700",
+    flex: 1,
+    paddingRight: 8,
+  },
+  bulletList: {
+    marginTop: 14,
+    gap: 5,
+  },
+  bulletRow: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+  },
+  bulletDot: {
+    color: "#1A1A1A",
+    fontSize: 14,
+    lineHeight: 20,
+    width: 14,
+  },
+  bulletText: {
+    color: "#1A1A1A",
+    fontSize: 13.5,
+    lineHeight: 20,
+    flex: 1,
+  },
 });
